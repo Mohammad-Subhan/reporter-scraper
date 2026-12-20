@@ -3,6 +3,8 @@ import os
 from dotenv import load_dotenv
 import time
 
+from twitter_status import TwitterDiscontinued, check_shutdown
+
 from bigquery_sync import upsert_reporters_merge
 
 load_dotenv()
@@ -29,6 +31,7 @@ def get_response(query: str, cursor: str = None):
 
     try:
         response = requests.get(URL, headers=headers, params=params)
+        check_shutdown(response)
         response.raise_for_status()
         print(f"Fetched data for query: '{query}' (cursor: {cursor})")
         return response.json()
@@ -53,6 +56,9 @@ def main():
                     cursor = data.get("next_cursor")
                 else:
                     break
+            except TwitterDiscontinued as exc:
+                print(f"[SKIP] {exc}. Skipping the Twitter merge.")
+                return
             except Exception as e:
                 print(f"Skipping query '{query}' due to error")
                 break
