@@ -3,6 +3,8 @@ import os
 from dotenv import load_dotenv
 import time
 
+from twitter_status import TwitterDiscontinued, check_shutdown
+
 from bigquery_sync import (
     fetch_all_reporter_rows,
     update_reporter_twitter_only,
@@ -36,6 +38,7 @@ def fetch_twitter_profile(name: str) -> dict:
         if response.status_code == 402:
             print(f"  ! Twitter API quota exhausted (402)")
             raise requests.exceptions.HTTPError(response=response)
+        check_shutdown(response)
         response.raise_for_status()
 
         data = response.json()
@@ -111,6 +114,9 @@ def main():
 
         try:
             twitter_data = fetch_twitter_profile(reporter_name)
+        except TwitterDiscontinued as exc:
+            print(f"[SKIP] {exc}. Stopping lookups after {updated_count} updates.")
+            return
         except requests.exceptions.HTTPError:
             print("\n! Twitter API quota exhausted — stopping early.")
             quota_exhausted = True
